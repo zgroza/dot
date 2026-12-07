@@ -24,6 +24,9 @@ hl.config({
             },
             height = 20
         }
+    },
+    dwindle = {
+        preserve_split = true
     }
 })
 

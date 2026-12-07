@@ -17,9 +17,14 @@ hl.bind("ALT + Space", hl.dsp.exec_cmd(launcher))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen({ action = "toggle" }))
+hl.bind(mainMod .. " + V", hl.dsp.layout("togglesplit"))
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.group.toggle())
 hl.bind(mainMod .. " + bracketleft", hl.dsp.group.prev())
 hl.bind(mainMod .. " + bracketright", hl.dsp.group.next())
+hl.bind(mainMod .. " + A", hl.dsp.group.prev())
+hl.bind(mainMod .. " + D", hl.dsp.group.next())
+hl.bind("ALT + SHIFT + Tab", hl.dsp.group.prev())
+hl.bind("ALT + Tab", hl.dsp.group.next())
 hl.bind(mainMod .. " + Tab", hl.dsp.focus({ workspace = "previous" }))
 hl.bind(mainMod .. " + SHIFT + Tab", hl.dsp.window.cycle_next({ next = false }))
 
@@ -31,6 +36,7 @@ local directions = {
 for key, dir in pairs(directions) do
     hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ direction = dir }))
     hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ direction = dir, group_aware = true }))
+    hl.bind(mainMod .. " + ALT + " .. key, hl.dsp.workspace.move({ monitor = dir }))
 end
 
 -- Switch workspaces

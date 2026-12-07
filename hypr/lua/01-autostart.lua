@@ -1,5 +1,3 @@
-local vars = require("lua/00-variables")
-
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland")
     hl.exec_cmd("systemctl --user import-environment XDG_CURRENT_DESKTOP XDG_SESSION_TYPE WAYLAND_DISPLAY DISPLAY")
@@ -10,8 +8,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("swaync")
     hl.exec_cmd("swayosd-server")
     hl.exec_cmd("waybar")
-    hl.exec_cmd("arch-update --tray")
-    hl.exec_cmd("sleep 2 && keepassxc --minimized")
+    hl.exec_cmd("command -v arch-update >/dev/null 2>&1 && arch-update --tray")
+    hl.exec_cmd("command -v keepassxc >/dev/null 2>&1 && { sleep 2 && keepassxc --minimized; }")
     hl.exec_cmd("/usr/lib/hyprpolkitagent/hyprpolkitagent"
       .. " || " ..
       "/usr/lib/x86_64-linux-gnu/libexec/polkit-kde-authentication-agent-1"

@@ -31,3 +31,4 @@ hl.window_rule({
   stay_focused = true,
 })
 hl.window_rule({ match = { title = "^Picture in picture$", }, float = true, pin = true, })
+hl.window_rule({ match = { class = "^google-chrome-beta-glic$", }, float = true, })

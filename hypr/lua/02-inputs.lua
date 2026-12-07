@@ -11,6 +11,10 @@ hl.config({
             natural_scroll = false,
             tap_to_click = true
         }
+    },
+    gestures = {
+        workspace_swipe_touch = true,
+        workspace_swipe_cancel_ratio = 0.1
     }
 })
 

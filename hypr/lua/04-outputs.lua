@@ -8,10 +8,18 @@ hl.workspace_rule({ workspace = "10", default_name = "term" })
 
 local M = {}
 
-local HOTPLUG_DEBOUNCE_MS = 300
+local RELOAD_COOLDOWN_SEC = 2
 
 local function notify(text)
     hl.notification.create({ text = text, timeout = 3000, icon = "info" })
+end
+
+local function is_virtual(name)
+    return name:match("^FALLBACK") ~= nil or name:match("^HEADLESS") ~= nil
+end
+
+local function mon_name(mon)
+    return type(mon) == "string" and mon or (mon and mon.name)
 end
 
 --- Manage a laptop's internal panel without disabling it on dock by default:
@@ -19,32 +27,44 @@ end
 --- lid open or unplugging all external monitors re-enables it.
 function M.manage_internal(output, switch_name)
     local dev = switch_name or "Lid Switch"
-    local undock_timer = nil
+    local last_reload = 0
 
-    local function query_state()
+    local function query_state(exclude_name)
         local externals = 0
         local internal_enabled = false
         for _, mon in ipairs(hl.get_monitors() or {}) do
-            if mon.name == output then
-                internal_enabled = true
-            else
-                externals = externals + 1
+            local name = mon.name
+            if name and name ~= "" and name ~= exclude_name and not is_virtual(name) then
+                if name == output then
+                    internal_enabled = true
+                else
+                    externals = externals + 1
+                end
             end
         end
         return externals, internal_enabled
     end
 
     local function enable_internal(externals)
+        if externals == 0 then
+            -- Work around Hyprland 0.55 not committing a KMS modeset for runtime
+            -- hl.monitor() re-enables when zero active outputs remain. Assumes
+            -- `output` is not statically disabled in config.
+            local now = os.time()
+            if now - last_reload < RELOAD_COOLDOWN_SEC then
+                return
+            end
+            last_reload = now
+            hl.exec_cmd([[sleep 0.3 && hyprctl reload && hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })']])
+            return
+        end
         hl.monitor({
             output = output,
             mode = "preferred",
-            position = externals >= 1 and "auto" or "0x0",
+            position = "auto",
             scale = 1,
             disabled = false,
         })
-        if externals == 0 then
-            hl.dispatch(hl.dsp.dpms({ action = "enable" }))
-        end
     end
 
     hl.bind("switch:on:" .. dev, function()
@@ -63,36 +83,33 @@ function M.manage_internal(output, switch_name)
 
     hl.bind(vars.mainMod .. " + M", function()
         local externals, internal_enabled = query_state()
-        if externals == 0 then
-            if not internal_enabled then
-                enable_internal(0)
-                notify(output .. " enabled")
-            else
-                notify(output .. " kept on (undocked)")
-            end
-            return
-        end
-        if internal_enabled then
-            hl.monitor({ output = output, disabled = true })
-            notify(output .. " disabled")
-        else
+        if not internal_enabled then
             enable_internal(externals)
             notify(output .. " enabled")
+        elseif externals == 0 then
+            notify(output .. " kept on (undocked)")
+        else
+            hl.monitor({ output = output, disabled = true })
+            notify(output .. " disabled")
         end
     end)
 
-    hl.on("monitor.removed", function()
-        if undock_timer then
-            pcall(function()
-                undock_timer:set_enabled(false)
-            end)
+    local function ensure_internal_if_solo(exclude_name)
+        local externals, internal_enabled = query_state(exclude_name)
+        if externals == 0 and not internal_enabled then
+            enable_internal(0)
         end
-        undock_timer = hl.timer(function()
-            local externals, internal_enabled = query_state()
-            if externals == 0 and not internal_enabled then
-                enable_internal(0)
-            end
-        end, { timeout = HOTPLUG_DEBOUNCE_MS, type = "oneshot" })
+    end
+
+    hl.on("monitor.added", function(mon)
+        local name = mon_name(mon)
+        if name and is_virtual(name) then
+            ensure_internal_if_solo()
+        end
+    end)
+
+    hl.on("monitor.removed", function(mon)
+        ensure_internal_if_solo(mon_name(mon))
     end)
 end
 

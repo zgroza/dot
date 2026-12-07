@@ -17,8 +17,52 @@ hl.bind("ALT + Space", hl.dsp.exec_cmd(launcher))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("loginctl lock-session"))
 hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen({ action = "toggle" }))
+-- Group all tiled windows on the active workspace into one tabbed group,
+-- or ungroup them when they are already all in the active group.
+local opposite = { l = "r", r = "l", u = "d", d = "u" }
+local function toggle_workspace_group()
+    local active = hl.get_active_window()
+    if not active or active.floating or not active.workspace then return end
+    local ws_id, addr = active.workspace.id, active.address
+    local sel = "address:" .. addr
+    local function group_size()
+        local w = hl.get_window(sel)
+        return w and w.group and w.group.size or 0
+    end
+
+    local tiled = 0
+    for _, w in ipairs(hl.get_windows() or {}) do
+        if w.mapped and not w.floating and w.workspace and w.workspace.id == ws_id then
+            tiled = tiled + 1
+        end
+    end
+
+    local size = group_size()
+    if size == 0 or size >= tiled then
+        hl.dispatch(hl.dsp.group.toggle())
+        if size >= tiled then return end
+    end
+
+    repeat
+        local merged = false
+        for dir, back in pairs(opposite) do
+            local before = group_size()
+            hl.dispatch(hl.dsp.focus({ direction = dir }))
+            local n = hl.get_active_window()
+            if n and n.address ~= addr and not n.floating
+                and n.workspace and n.workspace.id == ws_id then
+                hl.dispatch(hl.dsp.window.move({ into_group = back }))
+                merged = merged or group_size() > before
+            end
+            if not n or n.address ~= addr then
+                hl.dispatch(hl.dsp.focus({ window = sel }))
+            end
+        end
+    until not merged
+end
+
 hl.bind(mainMod .. " + V", hl.dsp.layout("togglesplit"))
-hl.bind(mainMod .. " + SHIFT + V", hl.dsp.group.toggle())
+hl.bind(mainMod .. " + SHIFT + V", toggle_workspace_group)
 hl.bind(mainMod .. " + bracketleft", hl.dsp.group.prev())
 hl.bind(mainMod .. " + bracketright", hl.dsp.group.next())
 hl.bind(mainMod .. " + A", hl.dsp.group.prev())
